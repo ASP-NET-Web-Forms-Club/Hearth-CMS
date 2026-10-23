@@ -9,6 +9,7 @@
 //   await mediaBrowser.open();                                           // viewer only
 //   const handle = mediaBrowser.mount('#div_media_container');           // inline
 //   handle.unmount();
+//   mediaBrowser.viewImage('/media/x.jpg');                              // full-screen viewer
 //
 // Server contract (must implement on the backend):
 //   GET  /api/admin/media?action=list
@@ -80,6 +81,11 @@
             .mb-upload-bar-fill{height:100%;background:#2563eb;width:0;transition:width .2s;}
             .mb-upload-bar-error .mb-upload-bar-fill{background:#dc2626;}
             .mb-upload-bar-pct{flex:0 0 36px;text-align:right;color:#6b7280;}
+            .mb-grid .media-thumb{cursor:zoom-in;}
+            .mb-lightbox{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;cursor:zoom-out;}
+            .mb-lightbox img{max-width:100%;max-height:100%;object-fit:contain;box-shadow:0 10px 40px rgba(0,0,0,.5);cursor:default;}
+            .mb-lightbox-close{position:absolute;top:12px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;}
+            .mb-lightbox-close:hover{background:rgba(255,255,255,.3);}
             `;
         var s = document.createElement('style');
         s.setAttribute('data-mb-styles', '1');
@@ -139,6 +145,41 @@
         t.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:6px;font-size:13px;z-index:10001;';
         document.body.appendChild(t);
         setTimeout(function () { t.remove(); }, 2400);
+    }
+
+    // ---------- full-screen image viewer ----------
+    // A plain <img> (not a CSS background) so the browser's own context menu /
+    // long-press "Open image in new tab" works on desktop and phones.
+    function viewImage(url) {
+        if (!url) return;
+        if (!acceptMatches(url, ['image/*'])) { global.open(url, '_blank'); return; }
+        injectStyles();
+
+        var box;
+        function close() {
+            global.removeEventListener('keydown', onKey, true);
+            if (box && box.parentNode) box.parentNode.removeChild(box);
+        }
+        function onKey(e) {
+            if (e.key !== 'Escape') return;
+            // Capture phase + stop: Esc closes only the viewer, not the browser behind it.
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            close();
+        }
+
+        var img = el('img', { src: url, alt: '' });
+        img.addEventListener('click', function (e) { e.stopPropagation(); });
+        box = el('div', { class: 'mb-lightbox', role: 'dialog', 'aria-label': 'Image preview', onclick: close }, [
+            img,
+            el('button', {
+                class: 'mb-lightbox-close', type: 'button', 'aria-label': 'Close',
+                html: '<i class="fa-solid fa-xmark"></i>',
+                onclick: function (e) { e.stopPropagation(); close(); }
+            })
+        ]);
+        document.body.appendChild(box);
+        global.addEventListener('keydown', onKey, true);
     }
 
     // ---------- rendering ----------
@@ -230,6 +271,13 @@
             if (acceptList && !acceptMatches(url, acceptList)) {
                 tile.remove();
                 return;
+            }
+            // Every mode: clicking the thumbnail opens the full-size viewer.
+            // Selecting is done with the explicit Select button / checkbox.
+            var thumb = tile.querySelector('.media-thumb');
+            if (thumb) {
+                thumb.setAttribute('title', 'View');
+                thumb.addEventListener('click', function (e) { e.stopPropagation(); viewImage(url); });
             }
             if (isPick && !isMulti) {
                 var btn = el('button', {
@@ -405,6 +453,9 @@
     }
 
     var mediaBrowser = {
+        // Full-screen viewer for one image URL (usable on its own, e.g. the admin Media page).
+        viewImage: viewImage,
+
         pick: function (options) {
             options = options || {};
             if (STATE.isActive) return Promise.resolve(rejectReentry(options.multiSelect ? [] : null));

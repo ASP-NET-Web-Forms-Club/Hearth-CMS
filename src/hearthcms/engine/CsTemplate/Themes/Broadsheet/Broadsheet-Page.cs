@@ -26,14 +26,16 @@ namespace System.engine.CsTemplate.Broadsheet
                 Title = page.Title,
                 Layout = "stack",      // pages render full width
                 ShowAside = false,
+                CoverImage = page.CoverImage,
                 RenderedContentHtml = renderedContent,
                 Breadcrumbs = new List<DocCrumb> { new DocCrumb("Home", "/"), new DocCrumb(page.Title) }
             };
 
             var layout = NewLayout(page.Title);
+            layout.OgImage = page.CoverImage;   // cover image wins for og:image
             var sb = new StringBuilder();
             sb.Append(layout.RenderHeader());
-            sb.Append(ArticleHtml(model));
+            sb.Append(ArticleHtml(model, page.Id, true));
             sb.Append(layout.RenderFooter());
             WriteCached(sb.ToString());
             return true;
@@ -48,7 +50,7 @@ namespace System.engine.CsTemplate.Broadsheet
         // The block-or-nothing tokens (breadcrumbs, dates, author, cover,
         // aside) render a complete element when there is data, or empty.
         // ============================================================
-        string ArticleHtml(DocModel m, int postId = 0)
+        string ArticleHtml(DocModel m, int postId = 0, bool isPage = false)
         {
             string breadcrumbs = BuildBreadcrumbs(m.Breadcrumbs);
             string publishedDate = BuildDateMeta(m.PublishedDate);
@@ -62,7 +64,7 @@ namespace System.engine.CsTemplate.Broadsheet
             // Content / View Markdown toggle for a post when the setting is on);
             // the .doc-content.prose wrapper below is this theme's, matching the
             // HTML themes' article-*.html so every theme renders one structure.
-            string contentArea = ArticleTools.BuildContentArea(content, postId);
+            string contentArea = ArticleTools.BuildContentArea(content, postId, isPage);
 
             if (m.Layout == "stack")
             {

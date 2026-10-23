@@ -41,6 +41,7 @@ namespace System.engine.RH
             string contentFormat = (req.Form["content_format"] + "").Trim().ToLowerInvariant();
             if (contentFormat != "markdown") contentFormat = "html";
             string excerpt = (req.Form["excerpt"] + "").Trim();
+            string cover = (req.Form["cover_image"] + "").Trim();
             string layout = (req.Form["layout"] + "").Trim().ToLowerInvariant();
             if (layout != "split" && layout != "stack") layout = "stack";   // page default
             int isPublished = (req.Form["is_published"] + "") == "1" ? 1 : 0;
@@ -72,6 +73,7 @@ namespace System.engine.RH
                     d["content"] = content;
                     d["content_format"] = contentFormat;
                     d["excerpt"] = excerpt;
+                    d["cover_image"] = cover;
                     d["layout"] = layout;
                     d["is_published"] = isPublished;
                     d["show_in_nav"] = showInNav;
@@ -95,8 +97,13 @@ namespace System.engine.RH
                         AppSession.SetFlash("Page updated");
                     }
                     PublicPageCache.InvalidateSlug("/", slug);
+                    if (id > 0) PublicPageCache.InvalidateMarkdown(id, true);   // drop cached raw markdown
                 }
             }
+
+            // Refresh the cover image's thumbnail mirror (same as posts).
+            ImageThumb.QueueGenerate(cover);
+
             // Return the id (new or existing) so the editor can stay on the page
             // and, for a freshly-created page, switch into edit mode instead of
             // creating a duplicate on the next save.
@@ -155,6 +162,7 @@ namespace System.engine.RH
                 }
             }
             foreach (string slug in slugs) PublicPageCache.InvalidateSlug("/", slug);
+            foreach (int mid in ids) PublicPageCache.InvalidateMarkdown(mid, true);
 
             string verb = deleted == 1 ? "deleted" : "restored";
             AppSession.SetFlash(ids.Count > 1 ? ids.Count + " pages " + verb : "Page " + verb);
@@ -187,6 +195,7 @@ namespace System.engine.RH
                 }
             }
             foreach (string slug in slugs) PublicPageCache.InvalidateSlug("/", slug);
+            foreach (int mid in ids) PublicPageCache.InvalidateMarkdown(mid, true);
             AppSession.SetFlash(ids.Count > 1 ? ids.Count + " pages permanently deleted" : "Page permanently deleted");
             ApiHelper.WriteSuccess("Permanently deleted");
         }

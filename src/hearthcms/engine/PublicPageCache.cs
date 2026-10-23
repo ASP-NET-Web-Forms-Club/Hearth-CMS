@@ -452,14 +452,16 @@ namespace System.engine
         // gated on cache_ram_enabled (there is no file tier for these).
         public const string MarkdownKeyPrefix = "[##MARKDOWN##]";
 
-        public static string MarkdownKey(int postId) { return MarkdownKeyPrefix + postId; }
+        // Posts and pages live in separate tables (ids can collide), so pages get
+        // their own "page:" sub-prefix.
+        public static string MarkdownKey(int postId, bool isPage = false) { return MarkdownKeyPrefix + (isPage ? "page:" : "") + postId; }
 
         // Cached markdown for postId, or null on miss / when the RAM cache is off.
-        public static string TryGetMarkdown(int postId)
+        public static string TryGetMarkdown(int postId, bool isPage = false)
         {
             if (!RamEnabled) return null;
             PageCache hit;
-            if (Cache.TryGetValue(MarkdownKey(postId), out hit) && hit != null)
+            if (Cache.TryGetValue(MarkdownKey(postId, isPage), out hit) && hit != null)
             {
                 hit.LastAccessUtc = DateTime.UtcNow;   // keep hot entries (LRU)
                 return hit.Body;
@@ -469,10 +471,10 @@ namespace System.engine
 
         // Stores a post's markdown in the RAM tier (size-accounted, LRU-evictable).
         // No-op when the RAM cache is disabled.
-        public static void StoreMarkdown(int postId, string markdown)
+        public static void StoreMarkdown(int postId, string markdown, bool isPage = false)
         {
             if (!RamEnabled) return;
-            string key = MarkdownKey(postId);
+            string key = MarkdownKey(postId, isPage);
             StoreRam(key, new PageCache
             {
                 Path = key,
@@ -485,10 +487,10 @@ namespace System.engine
 
         // Drops a single post's cached markdown from the RAM tier (no file tier).
         // Call on post edit/delete to avoid serving stale markdown.
-        public static void InvalidateMarkdown(int postId)
+        public static void InvalidateMarkdown(int postId, bool isPage = false)
         {
             PageCache removed;
-            if (Cache.TryRemove(MarkdownKey(postId), out removed) && removed != null)
+            if (Cache.TryRemove(MarkdownKey(postId, isPage), out removed) && removed != null)
                 Interlocked.Add(ref _ramBytes, -removed.SizeBytes);
         }
     }

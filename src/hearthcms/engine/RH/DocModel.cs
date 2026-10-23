@@ -9,7 +9,8 @@ namespace System.engine.RH
     public class DocModel
     {
         public string Title = "";
-        public int PostId = 0;                    // >0 for a post (enables the markdown toggle); 0 for a page
+        public int PostId = 0;                    // >0 enables the markdown toggle (post id, or page id when IsPage)
+        public bool IsPage = false;               // PostId refers to the pages table
         public string Layout = "split";          // "split" | "stack"
         public bool ShowAside = true;            // false for pages
         public string CoverImage = "";           // may be empty

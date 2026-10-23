@@ -555,6 +555,7 @@
     <Compile Include="engine\RH\AdminAnalytics.cs" />
     <Compile Include="engine\RH\AdminAnalyticsApi.cs" />
     <Compile Include="engine\RH\AdminNavBuilder.cs" />
+    <Compile Include="engine\RH\AdminConvertFormatApi.cs" />
     <Compile Include="engine\RH\AdminPreviewApi.cs" />
     <Compile Include="engine\ThemeManager.cs" />
     <Compile Include="engine\RH\AdminThemes.cs" />

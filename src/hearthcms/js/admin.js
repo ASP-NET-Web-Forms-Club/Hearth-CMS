@@ -115,6 +115,67 @@ function updateMessagePositions() {
     });
 }
 
+// ============================================================
+// Modal dialog confirmation
+// ============================================================
+function showConfirmDialog(title, message, options) {
+    options = options || {};
+    var confirmText = options.confirmText || 'Yes';
+    var cancelText = options.cancelText || 'Cancel';
+    var isDestructive = options.isDestructive === true;
+
+    return new Promise(function (resolve) {
+        var backdrop = document.createElement('div');
+        backdrop.className = 'modal-backdrop';
+
+        var modal = document.createElement('div');
+        modal.className = 'modal';
+
+        var header = document.createElement('div');
+        header.className = 'modal-header';
+        header.innerHTML = '<h3>' + escapeHtml(title) + '</h3>';
+
+        var body = document.createElement('div');
+        body.className = 'modal-body';
+        body.innerHTML = '<p style="margin:0 0 16px 0; color:var(--text); line-height:1.5;">' + escapeHtml(message) + '</p>';
+
+        var actions = document.createElement('div');
+        actions.className = 'modal-actions';
+
+        var btnCancel = document.createElement('button');
+        btnCancel.type = 'button';
+        btnCancel.className = 'btn btn-ghost';
+        btnCancel.textContent = cancelText;
+
+        var btnConfirm = document.createElement('button');
+        btnConfirm.type = 'button';
+        btnConfirm.className = isDestructive ? 'btn btn-danger' : 'btn btn-primary';
+        btnConfirm.textContent = confirmText;
+
+        function close(result) {
+            backdrop.remove();
+            resolve(result);
+        }
+
+        btnCancel.addEventListener('click', function () { close(false); });
+        btnConfirm.addEventListener('click', function () { close(true); });
+        backdrop.addEventListener('click', function (e) {
+            if (e.target === backdrop) close(false);
+        });
+
+        actions.appendChild(btnCancel);
+        actions.appendChild(btnConfirm);
+        body.appendChild(actions);
+
+        modal.appendChild(header);
+        modal.appendChild(body);
+        backdrop.appendChild(modal);
+
+        document.body.appendChild(backdrop);
+        btnConfirm.focus();
+    });
+}
+
 // Persist a toast across a reload/navigation.
 function flashGoodAndReload(title, message) {
     try { sessionStorage.setItem('pendingToast', JSON.stringify({ ok: true, title: title, message: message })); } catch (e) {}

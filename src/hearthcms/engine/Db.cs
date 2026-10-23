@@ -36,6 +36,7 @@ namespace System.engine
             { 1, "ALTER TABLE user_sessions ADD COLUMN prev_validator_hash TEXT NOT NULL DEFAULT '';" },
             { 2, "ALTER TABLE user_sessions ADD COLUMN rotated_unix INTEGER NOT NULL DEFAULT 0;" },
             { 3, "ALTER TABLE posts ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0;" },
+            { 4, "ALTER TABLE pages ADD COLUMN cover_image TEXT NOT NULL DEFAULT '';" },
         };
 
         // The version a freshly-created database is stamped with: the largest key
@@ -433,6 +434,7 @@ namespace System.engine
                     title TEXT NOT NULL DEFAULT '',
                     content TEXT NOT NULL DEFAULT '',
                     excerpt TEXT NOT NULL DEFAULT '',
+                    cover_image TEXT NOT NULL DEFAULT '',
                     is_published INTEGER NOT NULL DEFAULT 0,
                     show_in_nav INTEGER NOT NULL DEFAULT 0,
                     sort_order INTEGER NOT NULL DEFAULT 0,

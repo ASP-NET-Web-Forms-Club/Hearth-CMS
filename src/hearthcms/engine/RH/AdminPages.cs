@@ -214,6 +214,7 @@ namespace System.engine.RH
                 PublicUrlPrefix = "/",
 
                 ShowExcerpt = true,
+                ShowCoverImage = true,
                 ShowLayoutSelect = true,
                 ShowInNavToggle = true,
                 ShowSortOrder = true,
@@ -228,6 +229,7 @@ namespace System.engine.RH
                 ContentFormat = string.IsNullOrEmpty(page.ContentFormat) ? "html" : page.ContentFormat,
                 HasStoredFormat = page.Id > 0 && !string.IsNullOrEmpty(page.ContentFormat),
                 Excerpt = page.Excerpt,
+                CoverImage = page.CoverImage,
                 Layout = string.IsNullOrEmpty(page.Layout) ? "stack" : page.Layout,
                 IsPublished = page.IsPublished,
                 ShowInNav = page.ShowInNav,

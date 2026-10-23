@@ -202,6 +202,8 @@ namespace System
                     AdminCategoriesApi.HandleRequest(); return;
                 case "/api/admin/preview-markdown":
                     AdminPreviewApi.HandleRequest(); return;
+                case "/api/admin/convert-format":
+                    AdminConvertFormatApi.HandleRequest(); return;
                 case "/api/migration-import":
                     MigrationImportApi.HandleRequest(); return;
                 case "/api/get-article-markdown":

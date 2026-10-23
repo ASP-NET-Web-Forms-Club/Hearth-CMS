@@ -60,7 +60,7 @@ namespace System.engine.RH
             // Inner content area. ArticleTools owns the "View Content / View
             // Markdown" toggle (post + setting on); the .doc-content.prose wrapper
             // stays in the theme's article-*.html, so no template needs editing.
-            model.SetRaw("article_content", ArticleTools.BuildContentArea(m.RenderedContentHtml, m.PostId));
+            model.SetRaw("article_content", ArticleTools.BuildContentArea(m.RenderedContentHtml, m.PostId, m.IsPage));
             model.SetRaw("article_aside", hasAside ? BuildAside(m) : "");
 
             return TemplateEngine.Render(slug, templateName, model);

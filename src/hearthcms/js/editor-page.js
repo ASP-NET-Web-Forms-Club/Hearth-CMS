@@ -120,24 +120,102 @@
         //    format; fall back to the user's last LocalStorage choice, else
         //    the rendered default.
         var EDITOR_PREF_KEY = 'hearth.editorType';
+        var lastFormat = currentFormat();
 
         // Swap which editor is visible and re-route content into it.
-        function applyFormat(fmt) {
+        function applyFormat(fmt, convertedContent) {
             if (fmt !== 'markdown') fmt = 'html';
+            lastFormat = fmt;
             if (fmtSelect) fmtSelect.value = fmt;
+
+            var ed = document.getElementById('editor');
+
             if (fmt === 'markdown') {
-                if (markdownTa && sourceTa) markdownTa.value = sourceTa.value;
+                if (typeof convertedContent === 'string') {
+                    if (markdownTa) markdownTa.value = convertedContent;
+                    if (sourceTa) sourceTa.value = convertedContent;
+                } else if (markdownTa && sourceTa) {
+                    markdownTa.value = sourceTa.value;
+                }
+                // Clear the WYSIWYG DOM so hidden inputs do not interfere
+                if (ed && typeof ed.setHTML === 'function') ed.setHTML('');
                 if (wysiwygWrap) wysiwygWrap.style.display = 'none';
                 if (markdownWrap) markdownWrap.style.display = '';
             } else {
-                if (sourceTa) {
-                    // Push markdown text back into the WYSIWYG verbatim if format flips.
-                    if (markdownTa) sourceTa.value = markdownTa.value;
-                    var ed = document.getElementById('editor');
-                    if (ed && typeof ed.setHTML === 'function') ed.setHTML(sourceTa.value);
-                }
+                var htmlVal = typeof convertedContent === 'string' ? convertedContent : (sourceTa ? sourceTa.value : '');
+                if (sourceTa) sourceTa.value = htmlVal;
+                if (ed && typeof ed.setHTML === 'function') ed.setHTML(htmlVal);
+                if (markdownTa) markdownTa.value = '';
                 if (markdownWrap) markdownWrap.style.display = 'none';
                 if (wysiwygWrap) wysiwygWrap.style.display = '';
+            }
+        }
+
+        async function handleFormatChange() {
+            var targetFormat = currentFormat();
+            if (targetFormat === lastFormat) return;
+
+            // Get the current content from the currently active editor
+            var currentContent = '';
+            if (lastFormat === 'markdown') {
+                currentContent = markdownTa ? markdownTa.value.trim() : '';
+            } else {
+                var ed = document.getElementById('editor');
+                if (ed && typeof ed.getHTML === 'function') {
+                    currentContent = ed.getHTML().trim();
+                } else if (sourceTa) {
+                    currentContent = sourceTa.value.trim();
+                }
+            }
+
+            // If empty, switch directly without confirmation
+            if (!currentContent || currentContent === '<p><br></p>' || currentContent === '<br>') {
+                applyFormat(targetFormat, '');
+                return;
+            }
+
+            var targetLabel = targetFormat === 'markdown' ? 'Markdown' : 'HTML Editor (WYSIWYG)';
+            var confirmMsg = 'Are you sure you want to change to ' + targetLabel + '? Some formatting or custom elements might be lost during conversion.';
+            
+            var confirmed = false;
+            if (typeof showConfirmDialog === 'function') {
+                confirmed = await showConfirmDialog('Change Editor Mode', confirmMsg, {
+                    confirmText: 'Convert & Switch',
+                    cancelText: 'Cancel'
+                });
+            } else {
+                confirmed = confirm(confirmMsg);
+            }
+
+            if (!confirmed) {
+                // Revert dropdown back to previous format
+                if (fmtSelect) fmtSelect.value = lastFormat;
+                return;
+            }
+
+            // Request server conversion
+            try {
+                var fd = new FormData();
+                fd.append('content', currentContent);
+                fd.append('to_format', targetFormat);
+                var r = await fetch('/api/admin/convert-format', { method: 'POST', body: fd });
+                var res = await r.json();
+                if (res.success) {
+                    applyFormat(targetFormat, res.content);
+                    if (typeof showGoodMessage === 'function') {
+                        showGoodMessage('Converted', 'Content converted to ' + targetLabel + '.');
+                    }
+                } else {
+                    if (typeof showErrorMessage === 'function') {
+                        showErrorMessage('Conversion failed', res.message || 'Error converting content');
+                    }
+                    if (fmtSelect) fmtSelect.value = lastFormat;
+                }
+            } catch (ex) {
+                if (typeof showErrorMessage === 'function') {
+                    showErrorMessage('Network Error', 'Failed to connect to conversion service.');
+                }
+                if (fmtSelect) fmtSelect.value = lastFormat;
             }
         }
 
@@ -150,13 +228,8 @@
         }
 
         if (fmtSelect) {
-            // User changing the dropdown: apply the swap immediately, but
-            // don't persist the LocalStorage preference yet — that only
-            // happens on actual save (see the form 'submit' listener below),
-            // so an abandoned/cancelled edit doesn't change the user's
-            // remembered default for next time.
             fmtSelect.addEventListener('change', function () {
-                applyFormat(currentFormat());
+                handleFormatChange();
             });
 
             // On load: when no saved DB format exists (new item or legacy

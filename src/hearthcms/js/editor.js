@@ -716,14 +716,21 @@
 
         // ---------- Init from source textarea ----------
         if (sourceTextarea) {
-            editor.setHTML(sourceTextarea.value);
+            // Only populate the WYSIWYG editor if the page is currently in HTML mode
+            var fmtSelect = document.getElementById('content_format');
+            var isHtml = !fmtSelect || fmtSelect.value === 'html';
+            if (isHtml) {
+                editor.setHTML(sourceTextarea.value);
+            }
 
             // Sync editor → textarea before the form is submitted, so the
             // existing FormData-based save handler ships the rich content.
             var form = sourceTextarea.form;
             if (form) {
                 form.addEventListener('submit', function () {
-                    sourceTextarea.value = editor.getHTML();
+                    if (!fmtSelect || fmtSelect.value === 'html') {
+                        sourceTextarea.value = editor.getHTML();
+                    }
                 }, true); // capture phase: run before other submit handlers
             }
         }

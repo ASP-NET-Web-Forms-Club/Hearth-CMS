@@ -26,6 +26,7 @@ namespace System.engine.CsTemplate.Hearth
                 Title = page.Title,
                 Layout = "stack",      // pages render full width
                 ShowAside = false,
+                CoverImage = page.CoverImage,
                 RenderedContentHtml = renderedContent,
                 Breadcrumbs = new List<DocCrumb> { new DocCrumb("Home", "/"), new DocCrumb(page.Title) }
             };
@@ -33,7 +34,7 @@ namespace System.engine.CsTemplate.Hearth
             var layout = NewLayout(page.Title);
             var sb = new StringBuilder();
             sb.Append(layout.RenderHeader());
-            sb.Append(ArticleHtml(model));
+            sb.Append(ArticleHtml(model, page.Id, true));
             sb.Append(layout.RenderFooter());
             WriteCached(sb.ToString());
             return true;
@@ -48,7 +49,7 @@ namespace System.engine.CsTemplate.Hearth
         // The block-or-nothing tokens (breadcrumbs, dates, author, cover,
         // aside) render a complete element when there is data, or empty.
         // ============================================================
-        string ArticleHtml(DocModel m, int postId = 0)
+        string ArticleHtml(DocModel m, int postId = 0, bool isPage = false)
         {
             string breadcrumbs = BuildBreadcrumbs(m.Breadcrumbs);
             string publishedDate = BuildDateMeta(m.PublishedDate);
@@ -59,7 +60,7 @@ namespace System.engine.CsTemplate.Hearth
             // toggle for a post when the setting is on). The .doc-content.prose
             // wrapper in the template strings below is this theme's, matching the
             // HTML themes' article-*.html so every theme renders one structure.
-            string content = ArticleTools.BuildContentArea(m.RenderedContentHtml, postId);
+            string content = ArticleTools.BuildContentArea(m.RenderedContentHtml, postId, isPage);
             bool hasAside = m.ShowAside && m.Recent != null && m.Recent.Count > 0;
             string aside = hasAside ? BuildAside(m) : "";
 

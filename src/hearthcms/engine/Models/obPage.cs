@@ -10,6 +10,7 @@ namespace System.engine
         string content = "";
         string content_format = "html";
         string excerpt = "";
+        string cover_image = "";
         string layout = "";
         int is_published = 0;
         int is_deleted = 0;
@@ -27,6 +28,7 @@ namespace System.engine
         public string Content { get { return content; } set { content = value; } }
         public string ContentFormat { get { return content_format; } set { content_format = value; } }
         public string Excerpt { get { return excerpt; } set { excerpt = value; } }
+        public string CoverImage { get { return cover_image; } set { cover_image = value; } }
         public string Layout { get { return layout; } set { layout = value; } }
         public int IsPublished { get { return is_published; } set { is_published = value; } }
         public int IsDeleted { get { return is_deleted; } set { is_deleted = value; } }

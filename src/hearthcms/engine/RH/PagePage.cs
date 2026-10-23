@@ -64,7 +64,9 @@ namespace System.engine.RH
                 Title = page.Title,
                 Layout = layout,
                 ShowAside = false,               // pages exclude "recent posts"
-                CoverImage = "",                 // obPage has no cover image
+                CoverImage = page.CoverImage,
+                PostId = page.Id,                // enables the markdown toggle...
+                IsPage = true,                   // ...fetched from the pages table
                 RenderedContentHtml = renderedContent,
                 PublishedDate = null,            // pages don't show a published date
                 UpdatedDate = page.DateModified, // but they can show "last updated"

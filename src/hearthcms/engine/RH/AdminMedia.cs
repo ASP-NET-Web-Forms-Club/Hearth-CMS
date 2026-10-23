@@ -27,7 +27,8 @@ namespace System.engine.RH
                 Title = "Media",
                 ActiveItem = "media",
                 PageHeading = "Media library",
-                PageHeadingActionsHtml = "<button type='button' class='btn btn-primary btn-sm' onclick='document.getElementById(\"fileUpload\").click()'><i class='fa-solid fa-cloud-arrow-up'></i> Upload</button>"
+                PageHeadingActionsHtml = "<button type='button' class='btn btn-primary btn-sm' onclick='document.getElementById(\"fileUpload\").click()'><i class='fa-solid fa-cloud-arrow-up'></i> Upload</button>",
+                ExtraFooterText = "<script src='/js/media-browser.js'></script>"   // mediaBrowser.viewImage lightbox
             };
 
             var sb = new StringBuilder();
@@ -65,13 +66,13 @@ namespace System.engine.RH
                     string thumb = HttpUtility.HtmlAttributeEncode(m.ThumbUrl);
                     sb.Append($@"
 <div class='media-tile' data-url='{HttpUtility.HtmlAttributeEncode(m.Url)}'>
-    <div class='media-thumb' style='background-image:url({thumb})' onclick='copyUrl(this.parentNode)'></div>
+    <div class='media-thumb' style='background-image:url({thumb});cursor:zoom-in' title='View' onclick='viewMedia(this.parentNode)'></div>
     <div class='media-info'>
         <div class='media-name' title='{HttpUtility.HtmlAttributeEncode(m.OriginalName)}'>{HttpUtility.HtmlEncode(m.OriginalName)}</div>
         <div class='media-meta'>{size}</div>
     </div>
     <div class='media-actions'>
-        <button type='button' class='icon-btn' title='Copy URL' onclick='copyUrl(this.closest(""&quot;.media-tile&quot;""))'><i class='fa-solid fa-link'></i></button>
+        <button type='button' class='icon-btn' title='Copy URL' onclick='copyUrl(this.closest("".media-tile""))'><i class='fa-solid fa-link'></i></button>
         <a class='icon-btn' title='Open' href='{HttpUtility.HtmlAttributeEncode(m.Url)}' target='_blank'><i class='fa-solid fa-arrow-up-right-from-square'></i></a>
         <button type='button' class='icon-btn icon-btn-danger' title='Delete' onclick='deleteMedia({m.Id})'><i class='fa-solid fa-trash'></i></button>
     </div>
@@ -85,9 +86,30 @@ namespace System.engine.RH
 function copyUrl(tile) {
     var url = tile.getAttribute('data-url');
     var abs = location.origin + url;
-    navigator.clipboard.writeText(abs).then(function(){
-        toast('Copied: ' + abs);
-    });
+    // navigator.clipboard needs a secure context (https/localhost); fall back
+    // to a hidden textarea + execCommand on plain http.
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(abs).then(function(){ toast('Copied: ' + abs); }, function(){ legacyCopy(abs); });
+    } else {
+        legacyCopy(abs);
+    }
+}
+function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { }
+    ta.remove();
+    toast(ok ? 'Copied: ' + text : 'Copy failed - ' + text);
+}
+function viewMedia(tile) {
+    var url = tile.getAttribute('data-url');
+    if (window.mediaBrowser && mediaBrowser.viewImage) mediaBrowser.viewImage(url);
+    else window.open(url, '_blank');
 }
 async function deleteMedia(id) {
     if (!confirm('Delete this file? This cannot be undone.')) return;

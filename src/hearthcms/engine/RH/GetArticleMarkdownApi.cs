@@ -28,6 +28,8 @@ namespace System.engine.RH
 
             int id = 0;
             int.TryParse((ctx.Request.QueryString["id"] + "").Trim(), out id);
+            // ?type=page reads the pages table; anything else means a post.
+            bool isPage = string.Equals((ctx.Request.QueryString["type"] + "").Trim(), "page", StringComparison.OrdinalIgnoreCase);
             if (id <= 0)
             {
                 resp.StatusCode = 404;
@@ -37,7 +39,7 @@ namespace System.engine.RH
             }
 
             // Cache hit (RAM tier; the lookup is a no-op when cache_ram_enabled = false).
-            string cached = PublicPageCache.TryGetMarkdown(id);
+            string cached = PublicPageCache.TryGetMarkdown(id, isPage);
             if (cached != null)
             {
                 resp.AddHeader("X-Cache", "HIT");
@@ -56,14 +58,24 @@ namespace System.engine.RH
                     {
                         var s = new SQLiteExpress(cmd);
                         var p = new Dictionary<string, object> { { "@id", id } };
-                        var post = s.GetObject<obPost>(
-                            "SELECT * FROM posts WHERE id=@id AND is_published=1 AND is_deleted=0 LIMIT 1;", p);
-                        if (post != null && post.Id > 0)
+                        string src = null, format = null;
+                        if (isPage)
                         {
-                            string src = post.Content ?? "";
-                            // markdown posts: ship the stored source as-is.
-                            // html posts: convert HTML -> Markdown for display.
-                            markdown = string.Equals(post.ContentFormat, "markdown", StringComparison.OrdinalIgnoreCase)
+                            var page = s.GetObject<obPage>(
+                                "SELECT * FROM pages WHERE id=@id AND is_published=1 AND is_deleted=0 LIMIT 1;", p);
+                            if (page != null && page.Id > 0) { src = page.Content ?? ""; format = page.ContentFormat; }
+                        }
+                        else
+                        {
+                            var post = s.GetObject<obPost>(
+                                "SELECT * FROM posts WHERE id=@id AND is_published=1 AND is_deleted=0 LIMIT 1;", p);
+                            if (post != null && post.Id > 0) { src = post.Content ?? ""; format = post.ContentFormat; }
+                        }
+                        if (src != null)
+                        {
+                            // markdown source: ship the stored source as-is.
+                            // html source: convert HTML -> Markdown for display.
+                            markdown = string.Equals(format, "markdown", StringComparison.OrdinalIgnoreCase)
                                 ? src
                                 : System.engine.Markdown.HtmlToMarkdown.ToMarkdown(src);
                         }
@@ -81,7 +93,7 @@ namespace System.engine.RH
             }
 
             // Store in the RAM tier (no-op when cache_ram_enabled = false).
-            PublicPageCache.StoreMarkdown(id, markdown);
+            PublicPageCache.StoreMarkdown(id, markdown, isPage);
             resp.AddHeader("X-Cache", "MISS-STORED");
             resp.Write(markdown);
             ApiHelper.EndResponse();

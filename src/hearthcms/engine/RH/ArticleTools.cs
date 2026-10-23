@@ -20,9 +20,10 @@ namespace System.engine.RH
     //   and this builder drops its markup straight inside that wrapper.
     //
     // TOGGLE GATE
-    //   The toggle is emitted only for a real post (postId > 0) AND when the admin
-    //   setting Settings.ShowMarkdownButton is on (default ON). Pages (postId == 0)
-    //   and the setting being off both fall through to the plain content - the
+    //   The toggle is emitted only for a real post/page (postId > 0, with isPage
+    //   set for a page) AND when the admin setting Settings.ShowMarkdownButton is
+    //   on (default ON). postId == 0 and the setting being off both fall through
+    //   to the plain content - the
     //   caller's .doc-content.prose then renders exactly as it always did.
     //
     // FIXED STRUCTURE (documented in the General Guidelines / Theme Authoring
@@ -47,7 +48,8 @@ namespace System.engine.RH
         // Build the inner content for a post/page body. Returns the plain rendered
         // HTML for a page (postId <= 0) or when the toggle is disabled; otherwise
         // wraps it in the View Content / View Markdown toggle structure above.
-        public static string BuildContentArea(string content, int postId)
+        // isPage = true when postId is a pages-table id (fetches ?type=page).
+        public static string BuildContentArea(string content, int postId, bool isPage = false)
         {
             content = content ?? "";
 
@@ -69,7 +71,7 @@ namespace System.engine.RH
 </div>
 ");
             // Dynamic: the id this page fetches its raw markdown for.
-            sb.AppendFormat("<script>\nconst post_id = {0};\n</script>", postId);
+            sb.AppendFormat("<script>\nconst post_id = {0};\nconst post_type = '{1}';\n</script>", postId, isPage ? "page" : "post");
             // Static: the View Content / View Markdown behaviour (public API, no login).
             sb.Append(MarkdownToggleScript);
             return sb.ToString();
@@ -79,7 +81,7 @@ namespace System.engine.RH
         // verbatim string, so the JS braces and the `${post_id}` template literal are
         // emitted to the browser as-is.
         const string MarkdownToggleScript = @"<script>
-const API_ENDPOINT = `/api/get-article-markdown?id=${post_id}`;
+const API_ENDPOINT = `/api/get-article-markdown?id=${post_id}&type=${post_type}`;
 
 function showContent() {
     document.getElementById('post_content').style.display = 'block';

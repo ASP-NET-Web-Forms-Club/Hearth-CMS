@@ -102,7 +102,7 @@ namespace System.engine
 
             // ===== Form open =====
             sb.Append($@"
-<form id='contentForm' onsubmit='return saveItem(event)' class='editor-form'>
+<form id='contentForm' onsubmit='return saveItem(event)' class='editor-form' novalidate>
     <input type='hidden' name='id' value='{cfg.Id}' />
 
     <div class='editor-layout'>
@@ -155,7 +155,7 @@ namespace System.engine
                         <button type='button' class='md-tab' data-md-tab='preview' role='tab' aria-selected='false'><i class='fa-solid fa-eye'></i> Preview</button>
                     </div>
                     <div class='md-tab-panel is-active' data-md-panel='edit'>
-                        <textarea id='markdown_content' spellcheck='false' class='markdown-editor' placeholder='# Heading\n\nWrite in Markdown - use **bold**, *italic*, and `code`.'>{contentHtml}</textarea>
+                        <textarea id='markdown_content' spellcheck='false' class='markdown-editor' placeholder='# Heading\n\nWrite in Markdown - use **bold**, *italic*, and `code`.'>{(isMarkdown == "markdown" ? contentHtml : "")}</textarea>
                     </div>
                     <div class='md-tab-panel' data-md-panel='preview'>
                         <div class='md-preview-status' id='md-preview-status'>Loading preview…</div>
