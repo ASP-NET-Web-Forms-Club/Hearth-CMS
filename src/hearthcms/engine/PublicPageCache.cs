@@ -22,6 +22,15 @@ namespace System.engine
         // once at store time (UTF-16 chars -> 2 bytes each) and used to keep a
         // running total without re-measuring every entry on each insert.
         public long SizeBytes;
+
+        // Quoted ETag for Body, computed once (lazily for entries loaded from the
+        // file tier) so cache hits never re-hash the page.
+        public string ETag;
+        public string GetETag()
+        {
+            if (ETag == null) ETag = ApiHelper.ComputeETag(Body);
+            return ETag;
+        }
     }
 
     // ============================================================
@@ -231,10 +240,8 @@ namespace System.engine
             hit.LastAccessUtc = DateTime.UtcNow;
 
             var ctx = HttpContext.Current;
-            ctx.Response.ContentType = hit.ContentType;
-            ctx.Response.AddHeader("X-Cache", "HIT");
-            ctx.Response.Write(hit.Body);
-            ApiHelper.EndResponse();
+            // ctx.Response.AddHeader("X-Cache", "HIT");
+            ApiHelper.SendPublicHtml(hit.Body, hit.ContentType, hit.GetETag());
             return true;
         }
 
@@ -260,7 +267,11 @@ namespace System.engine
         {
             var ctx = HttpContext.Current;
 
-            bool eligible = IsEligibleRequest(path);
+            // Only a normal 200 render is cached / ETagged. A theme 404 (or any
+            // other status) that renders through here stays uncached and no-store.
+            bool ok = ctx == null || ctx.Response.StatusCode == 200;
+            bool eligible = ok && IsEligibleRequest(path);
+            string etag = null;
             if (eligible)
             {
                 var entry = new PageCache
@@ -271,22 +282,32 @@ namespace System.engine
                     CreatedUtc = DateTime.UtcNow,
                     LastAccessUtc = DateTime.UtcNow
                 };
+                etag = entry.GetETag();
                 // Feed RAM cache (immediate, size-accounted), then hand the file
                 // write off to the background engine (fire-and-forget per slug).
                 if (RamEnabled) StoreRam(path, entry);
                 if (FileEnabled) FileCacheEngine.EnqueueWrite(path, entry);
-                if (ctx != null) ctx.Response.AddHeader("X-Cache", "MISS-STORED");
+                // if (ctx != null) ctx.Response.AddHeader("X-Cache", "MISS-STORED");
             }
-            else if (ctx != null)
-            {
-                ctx.Response.AddHeader("X-Cache", "BYPASS");
-            }
+            // else if (ctx != null)
+            // {
+            //     ctx.Response.AddHeader("X-Cache", "BYPASS");
+            // }
 
-            if (ctx != null)
+            if (ctx == null) { ApiHelper.EndResponse(); return; }
+
+            // Public HTML (home, posts, pages, categories...) gets no-cache + ETag.
+            // Admin theme previews and 404s rendered through here stay no-store.
+            string p = CurrentPath();
+            bool publicRoute = ok && !p.StartsWith("/admin") && !p.StartsWith("/api/")
+                               && AdminSlug.ToCanonical(p) == null;
+            if (publicRoute)
             {
-                ctx.Response.ContentType = contentType;
-                ctx.Response.Write(html);
+                ApiHelper.SendPublicHtml(html, contentType, etag);
+                return;
             }
+            ctx.Response.ContentType = contentType;
+            ctx.Response.Write(html);
             ApiHelper.EndResponse();
         }
 

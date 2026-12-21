@@ -47,8 +47,16 @@ namespace System
             string path = rawPath.ToLowerInvariant().TrimEnd('/');
             if (string.IsNullOrEmpty(path)) path = "/";
 
+            // Never expose private folders (dev hosts ignore IIS hidden segments)
+            // or ASP.NET's *.axd handlers (trace.axd -> 403 is a platform tell).
+            if (IsPrivateFolder(path) || path.EndsWith(".axd"))
+            {
+                if (Db.IsInstalled) Render404(); else NotFoundPlain();
+                return;
+            }
+
             // Let IIS handle static files in these folders directly.
-            if (IsStatic(path)) return;
+            if (IsStatic(path)) { Context.Items[StaticFileKey] = true; return; }
 
             // ===== Setup gate (install == database file exists) =====
             // The site is "installed" once the SQLite database file exists on
@@ -103,12 +111,9 @@ namespace System
                     }
                 }
                 catch { }
-                bool resetApplied = false;
-                try { resetApplied = Db.TryConsumeAdminReset(); } catch { }
+                try { Db.TryConsumeAdminReset(); } catch { }
                 Response.ContentType = "text/plain; charset=utf-8";
-                Response.Write("Config and settings reloaded. Admin panel is at /" + AdminSlug.Current);
-                if (resetApplied)
-                    Response.Write("\nAdmin login was reset from reset_admin.txt (the file has been consumed).");
+                Response.Write("1");
                 ApiHelper.EndResponse();
                 return;
             }
@@ -311,9 +316,60 @@ namespace System
             }
 
             // Fallthrough: 404 for app routes, but leave .html/.js/.css etc. to IIS.
-            if (HasFileExtension(rawPath)) return;
+            if (HasFileExtension(rawPath)) { Context.Items[StaticFileKey] = true; return; }
 
             Render404();
+        }
+
+        const string StaticFileKey = "Hearth.StaticFile";
+
+        // Runs for every response (static files too, with runAllManagedModulesForAllRequests)
+        // just before headers go out: strip platform fingerprints and make sure the
+        // Cache-Control policy is applied even to responses that bypassed EndResponse.
+        protected void Application_PreSendRequestHeaders(object sender, EventArgs e)
+        {
+            var ctx = HttpContext.Current;
+            var res = ctx == null ? null : ctx.Response;
+            if (res == null) return;
+            try
+            {
+                res.Headers.Remove("Server");
+                res.Headers.Remove("X-Powered-By");
+                res.Headers.Remove("X-AspNet-Version");
+                res.Headers.Remove("X-AspNetMvc-Version");
+                res.Headers.Remove("Pragma");
+                res.Headers.Remove("Expires");
+
+                // Static files revalidate (IIS supplies ETag / Last-Modified);
+                // dynamic responses follow ApiHelper's public/no-store rule.
+                res.Headers["Cache-Control"] = ctx.Items[StaticFileKey] != null
+                    ? "no-cache"
+                    : ApiHelper.CacheControlFor(ctx);
+
+                // Public HTML ETag (200 / 304), written raw so HttpCachePolicy can't drop it.
+                string etag = ctx.Items[ApiHelper.ETagKey] as string;
+                if (etag != null && (res.StatusCode == 200 || res.StatusCode == 304))
+                    res.Headers["ETag"] = etag;
+            }
+            catch (PlatformNotSupportedException) { }   // classic pipeline / some dev hosts
+            catch (HttpException) { }                   // headers already sent
+        }
+
+        static bool IsPrivateFolder(string path)
+        {
+            return path == "/app_data" || path.StartsWith("/app_data/")
+                || path == "/bin" || path.StartsWith("/bin/")
+                || path == "/obj" || path.StartsWith("/obj/")
+                || path == "/app_code" || path.StartsWith("/app_code/");
+        }
+
+        // Plain 404 for the pre-install window (no theme/DB to render with).
+        void NotFoundPlain()
+        {
+            Response.StatusCode = 404;
+            Response.ContentType = "text/plain; charset=utf-8";
+            Response.Write("Not Found");
+            ApiHelper.EndResponse();
         }
 
         // Render a 404 through the active C# theme's shell when one is active

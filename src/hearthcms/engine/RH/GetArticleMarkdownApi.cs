@@ -42,7 +42,7 @@ namespace System.engine.RH
             string cached = PublicPageCache.TryGetMarkdown(id, isPage);
             if (cached != null)
             {
-                resp.AddHeader("X-Cache", "HIT");
+                // resp.AddHeader("X-Cache", "HIT");
                 resp.Write(cached);
                 ApiHelper.EndResponse();
                 return;
@@ -94,7 +94,7 @@ namespace System.engine.RH
 
             // Store in the RAM tier (no-op when cache_ram_enabled = false).
             PublicPageCache.StoreMarkdown(id, markdown, isPage);
-            resp.AddHeader("X-Cache", "MISS-STORED");
+            // resp.AddHeader("X-Cache", "MISS-STORED");
             resp.Write(markdown);
             ApiHelper.EndResponse();
         }

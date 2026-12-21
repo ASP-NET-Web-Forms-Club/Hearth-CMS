@@ -72,6 +72,12 @@
         public static bool CacheFileEnabled { get { return Db.GetSetting("cache_file_enabled", "0") == "1"; } }
         public static int  CacheRamMaxMb    { get { return GetInt("cache_ram_max_mb", 250); } }
 
+        // ----- Cloudflare CDN cache purge (optional) -----
+        // Empty by default. Only used when an operator configures custom caching
+        // rules in Cloudflare and wants a one-click "Purge Cloudflare Cache" button.
+        public static string CloudflareZoneId   { get { return (Db.GetSetting("cloudflare_zone_id", "") ?? "").Trim(); } }
+        public static string CloudflareApiToken { get { return (Db.GetSetting("cloudflare_api_token", "") ?? "").Trim(); } }
+
         // ----- Home page -----
         public static string HomePageMode { get { return Db.GetSetting("home_page_mode", "0"); } }
         public static int    HomePageId   { get { return GetInt("home_page_id", 0); } }

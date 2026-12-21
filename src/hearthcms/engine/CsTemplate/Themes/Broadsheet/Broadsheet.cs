@@ -40,7 +40,7 @@ namespace System.engine.CsTemplate.Broadsheet
         // Stylesheet the live <head> links (see Layout.RenderHeader) - exposed so
         // the admin Markdown preview loads the same CSS instead of the folder-theme
         // default (/assets/themes/{slug}/style.css), which this theme does not ship.
-        public override string CssHref { get { return BroadsheetAssetBase + "/broadsheet-cs.css?v=1"; } }
+        public override string CssHref { get { return BroadsheetAssetBase + "/broadsheet-cs.css?v=2"; } }
 
         // Shared layout factory: title suffixed with the site name, plus the
         // shared Broadsheet asset base so CSS/JS resolve correctly.

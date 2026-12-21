@@ -72,6 +72,9 @@ namespace System.engine.RH
             string apiToken = Settings.ApiToken;
             bool apiTokenSet = apiToken.Length > 0;
 
+            string cfZoneId = Settings.CloudflareZoneId;
+            string cfApiToken = Settings.CloudflareApiToken;
+
             // Admin URL slug: the live, resolved value plus whether config.txt is
             // currently pinning it (in which case the field is read-only).
             string adminSlug = AdminSlug.Current;
@@ -357,6 +360,37 @@ namespace System.engine.RH
     </div>
 
     <div class='card'>
+        <div class='card-header'><h2><i class='fa-solid fa-cloud'></i> Cloudflare CDN Cache Purge <span class='form-hint' style='font-weight:normal'>(optional)</span></h2></div>
+        <div class='card-body'>
+            <p class='form-hint' style='margin-top:0'>
+                <strong>Not using Cloudflare CDN?</strong> You can safely ignore this section and leave both fields empty.
+            </p>
+            <p class='form-hint'>
+                <strong>Using Cloudflare with default settings?</strong> You can also ignore this. By default, Cloudflare does not cache HTML pages, so your edits already appear immediately.
+            </p>
+            <p class='form-hint'>
+                <strong>When is this useful?</strong> Only if you set up <strong>custom Cache Rules in your Cloudflare dashboard</strong> (for example, caching public HTML pages for 5 minutes or static assets for 1 year). Custom CDN caching rules are configured in <strong>Cloudflare</strong>, not here in Hearth CMS. This section simply lets you purge Cloudflare's edge cache from here whenever you want changes to appear immediately.
+            </p>
+            <div class='form-field' style='margin-top:14px'>
+                <label for='cloudflare_zone_id'>Cloudflare Zone ID</label>
+                <input type='text' id='cloudflare_zone_id' name='cloudflare_zone_id' value='{HttpUtility.HtmlAttributeEncode(cfZoneId)}' placeholder='e.g. 023e105f4ecef8ad9ca31a8372d0c353' autocomplete='off' style='font-family:monospace' />
+                <p class='form-hint'>Found in your Cloudflare dashboard under your domain's <strong>Overview</strong> page (right sidebar under <strong>API -> Zone ID</strong>).</p>
+            </div>
+            <div class='form-field'>
+                <label for='cloudflare_api_token'>Cloudflare API Token</label>
+                <div style='display:flex;gap:8px;align-items:center'>
+                    <input type='password' id='cloudflare_api_token' name='cloudflare_api_token' value='{HttpUtility.HtmlAttributeEncode(cfApiToken)}' placeholder='(scoped Cache Purge token)' autocomplete='new-password' style='flex:1;font-family:monospace' />
+                    <button type='button' class='btn btn-ghost' onclick='toggleCfTokenVisibility(this)'><i class='fa-solid fa-eye'></i> Show</button>
+                </div>
+                <p class='form-hint'>Create a custom token in Cloudflare (<strong>Profile -> API Tokens -> Create Token -> Start from scratch</strong>) with only <code>Zone -> Cache Purge -> Purge</code> permission for your domain. Click <strong>Save settings</strong> below to store these values.</p>
+            </div>
+            <div style='margin-top:14px'>
+                <button type='button' class='btn btn-ghost btn-sm' id='btnPurgeCloudflare' onclick='purgeCloudflareCache()'><i class='fa-solid fa-cloud-arrow-up'></i> Purge Cloudflare Cache</button>
+            </div>
+        </div>
+    </div>
+
+    <div class='card'>
         <div class='card-header'><h2><i class='fa-solid fa-chart-line'></i> Internal Content Analytics</h2></div>
         <div class='card-body'>
             <label class='switch'>
@@ -464,6 +498,44 @@ async function clearCacheNow() {{
         if (d.success) flashGoodAndReload('Cache cleared', 'Cache has been cleared.');
         else showErrorMessage('Failed', d.message);
     }} catch (ex) {{ showErrorMessage('Network error', 'Please try again.'); }}
+}}
+function toggleCfTokenVisibility(btn) {{
+    var inp = document.getElementById('cloudflare_api_token');
+    if (!inp) return;
+    if (inp.type === 'password') {{
+        inp.type = 'text';
+        btn.innerHTML = '<i class=""fa-solid fa-eye-slash""></i> Hide';
+    }} else {{
+        inp.type = 'password';
+        btn.innerHTML = '<i class=""fa-solid fa-eye""></i> Show';
+    }}
+}}
+async function purgeCloudflareCache() {{
+    var zoneId = (document.getElementById('cloudflare_zone_id').value || '').trim();
+    var token = (document.getElementById('cloudflare_api_token').value || '').trim();
+    if (!zoneId || !token) {{
+        showErrorMessage('Missing credentials', 'Enter both Cloudflare Zone ID and API Token first.');
+        return;
+    }}
+    var btn = document.getElementById('btnPurgeCloudflare');
+    var origHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class=""fa-solid fa-spinner fa-spin""></i> Purging...';
+    var fd = new FormData();
+    fd.append('action', 'purge-cloudflare-cache');
+    fd.append('cloudflare_zone_id', zoneId);
+    fd.append('cloudflare_api_token', token);
+    try {{
+        var r = await fetch('/api/admin/settings', {{ method: 'POST', body: fd }});
+        var d = await r.json();
+        if (d.success) showGoodMessage('Cloudflare cache purged', d.message || 'Purge request accepted by Cloudflare.');
+        else showErrorMessage('Purge failed', d.message || 'Cloudflare rejected the purge request.');
+    }} catch (ex) {{
+        showErrorMessage('Network error', 'Please try again.');
+    }} finally {{
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+    }}
 }}
 async function generateApiToken() {{
     if (document.getElementById('api_token_box').value &&

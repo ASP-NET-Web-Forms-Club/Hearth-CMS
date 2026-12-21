@@ -1,7 +1,11 @@
 ﻿using System.Collections.Generic;
 using System.Data.SQLite;
+using System.IO;
+using System.Net;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Web;
+using Newtonsoft.Json.Linq;
 
 namespace System.engine.RH
 {
@@ -17,6 +21,7 @@ namespace System.engine.RH
             "category_post_count", "article_sidebar_post_count",
             "show_markdown_button",
             "cache_ram_enabled", "cache_file_enabled", "cache_ram_max_mb",
+            "cloudflare_zone_id", "cloudflare_api_token",
             "home_page_mode", "home_page_id",
             "date_format",
             "dev_mode",
@@ -35,6 +40,7 @@ namespace System.engine.RH
                 {
                     case "save": Save(); break;
                     case "clear-cache": ClearCache(); break;
+                    case "purge-cloudflare-cache": PurgeCloudflareCache(); break;
                     case "generate-sitemap": GenerateSitemap(); break;
                     case "home-pages-select": HomePagesSelect(); break;
                     case "generate-api-token": GenerateApiToken(); break;
@@ -214,6 +220,94 @@ namespace System.engine.RH
             TemplateEngine.ClearCache();
             AppSession.SetFlash("Page cache cleared");
             ApiHelper.WriteSuccess("Cache cleared");
+        }
+
+        // Sends a Purge Everything request to Cloudflare's API using the posted
+        // (or saved) Zone ID and API Token.
+        static void PurgeCloudflareCache()
+        {
+            var req = HttpContext.Current.Request;
+            string zoneId = (req.Form["cloudflare_zone_id"] ?? "").Trim();
+            string apiToken = (req.Form["cloudflare_api_token"] ?? "").Trim();
+
+            if (string.IsNullOrEmpty(zoneId)) zoneId = Settings.CloudflareZoneId;
+            if (string.IsNullOrEmpty(apiToken)) apiToken = Settings.CloudflareApiToken;
+
+            if (string.IsNullOrEmpty(zoneId) || string.IsNullOrEmpty(apiToken))
+            {
+                ApiHelper.WriteError("Please enter both Cloudflare Zone ID and API Token.");
+                return;
+            }
+            if (!Regex.IsMatch(zoneId, "^[a-zA-Z0-9]{16,64}$"))
+            {
+                ApiHelper.WriteError("Invalid Cloudflare Zone ID format.");
+                return;
+            }
+
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            string url = "https://api.cloudflare.com/client/v4/zones/" + zoneId + "/purge_cache";
+            var httpReq = (HttpWebRequest)WebRequest.Create(url);
+            httpReq.Method = "POST";
+            httpReq.ContentType = "application/json";
+            httpReq.Headers["Authorization"] = "Bearer " + apiToken;
+            httpReq.Timeout = 15000;
+
+            byte[] payload = Encoding.UTF8.GetBytes("{\"purge_everything\":true}");
+            httpReq.ContentLength = payload.Length;
+            using (var stream = httpReq.GetRequestStream())
+                stream.Write(payload, 0, payload.Length);
+
+            string responseBody = "";
+            int statusCode = 0;
+            try
+            {
+                using (var httpRes = (HttpWebResponse)httpReq.GetResponse())
+                {
+                    statusCode = (int)httpRes.StatusCode;
+                    using (var sr = new StreamReader(httpRes.GetResponseStream(), Encoding.UTF8))
+                        responseBody = sr.ReadToEnd();
+                }
+            }
+            catch (WebException wex)
+            {
+                if (wex.Response != null)
+                {
+                    using (var errRes = (HttpWebResponse)wex.Response)
+                    {
+                        statusCode = (int)errRes.StatusCode;
+                        using (var sr = new StreamReader(errRes.GetResponseStream(), Encoding.UTF8))
+                            responseBody = sr.ReadToEnd();
+                    }
+                }
+                else
+                {
+                    ApiHelper.WriteError("Could not reach Cloudflare API: " + wex.Message, 502);
+                    return;
+                }
+            }
+
+            try
+            {
+                var json = JObject.Parse(responseBody);
+                bool ok = json["success"] != null && json["success"].Value<bool>();
+                if (ok)
+                {
+                    ApiHelper.WriteSuccess("Cloudflare cache purged for this zone.");
+                    return;
+                }
+                var firstErr = json["errors"] as JArray;
+                string errMsg = (firstErr != null && firstErr.Count > 0 && firstErr[0]["message"] != null)
+                    ? firstErr[0]["message"].ToString()
+                    : ("Cloudflare returned HTTP " + statusCode);
+                ApiHelper.WriteError("Cloudflare error: " + errMsg, 400);
+            }
+            catch
+            {
+                if (statusCode >= 200 && statusCode < 300)
+                    ApiHelper.WriteSuccess("Cloudflare cache purged.");
+                else
+                    ApiHelper.WriteError("Cloudflare returned HTTP " + statusCode, 400);
+            }
         }
 
         // Generate a new random API token, store it, and return it so the admin

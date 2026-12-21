@@ -553,8 +553,8 @@ p {
     }
 
 .row-thumb {
-    flex: 0 0 240px;
-    width: 240px;
+    flex: 0 0 270px;
+    width: 270px;
     height: 150px;
     border-radius: var(--radius-sm);
     overflow: hidden;
